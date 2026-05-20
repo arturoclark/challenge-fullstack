@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    "target": "es2021",
+    "module": "esnext",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": true,
+    "inlineSources": true,
+    "noEmit": true,
+    "rootDir": "./app",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "moduleResolution": "bundler",
+    "allowSyntheticDefaultImports": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "useDefineForClassFields": false,
+    "baseUrl": "./",
+    "paths": {
+      "peek-client/*": ["app/*"],
+      "peek-client/config/environment": ["config/environment"]
+    },
+    "typeRoots": ["./types", "./node_modules/@types"]
+  },
+  "include": ["app/**/*.ts", "app/**/*.tsx", "types/**/*.d.ts"],
+  "exclude": ["node_modules", "dist", "tests"]
+}

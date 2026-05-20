@@ -1,12 +1,15 @@
-import Application from 'peek-client/app'
-import config from 'peek-client/config/environment'
-import * as QUnit from 'qunit'
-import { setApplication } from '@ember/test-helpers'
-import { setup } from 'qunit-dom'
-import { start } from 'ember-qunit'
+import Application from 'peek-client/app';
+import config from 'peek-client/config/environment';
+import * as QUnit from 'qunit';
+import { setApplication } from '@ember/test-helpers';
+import { setup } from 'qunit-dom';
+import { start } from 'ember-qunit';
 
-setApplication(Application.create(config.APP))
+// Import test files
+import 'peek-client/tests/integration/routes/index-test';
 
-setup(QUnit.assert)
+setApplication(Application.create(config.APP));
 
-start()
+setup(QUnit.assert);
+
+start();

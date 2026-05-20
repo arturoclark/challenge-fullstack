@@ -9,13 +9,9 @@ while ! pg_isready -q -h $PGHOST -p $PGPORT -U $PGUSER; do
   sleep 2
 done
 
-# Create, migrate, and seed database if it doesn't exist.
-if [[ -z $(psql -Atqc "\list $PGDATABASE") ]]; then
-  echo "Database $PGDATABASE does not exist. Creating..."
-  mix ecto.create
-  mix ecto.migrate
-  mix run priv/repo/seeds.exs
-  echo "Database $PGDATABASE created."
-fi
+# Create, migrate, and seed database
+mix ecto.create --quiet || true
+mix ecto.migrate --quiet
+mix run priv/repo/seeds.exs
 
 exec mix phx.server

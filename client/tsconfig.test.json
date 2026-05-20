@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["qunit", "ember"]
+  },
+  "include": ["app/**/*", "tests/**/*"]
+}

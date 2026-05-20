@@ -20,5 +20,5 @@ defmodule PeekWeb.Gettext do
 
   See the [Gettext Docs](https://hexdocs.pm/gettext) for detailed usage.
   """
-  use Gettext, otp_app: :peek
+  use Gettext.Backend, otp_app: :peek
 end

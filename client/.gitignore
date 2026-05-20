@@ -11,8 +11,8 @@
 /.eslintcache
 /coverage/
 /npm-debug.log*
+/pnpm-error.log*
 /testem.log
-/yarn-error.log
 
 # ember-try
 /.node_modules.ember-try/

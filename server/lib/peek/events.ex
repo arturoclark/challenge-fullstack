@@ -31,9 +31,8 @@ defmodule Peek.Events do
 
   """
   def create_event(attrs) do
-    event = %Event{}
-
-    Map.merge(event, attrs)
+    %Event{}
+    |> Event.changeset(attrs)
     |> Repo.insert!()
   end
 
