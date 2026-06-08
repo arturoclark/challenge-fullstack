@@ -2,10 +2,22 @@ defmodule PeekWeb.BookingMutationTest do
   use PeekWeb.ConnCase, async: true
 
   alias Peek.Events
+  alias Peek.Bookings
 
   @mutation """
   mutation CreateBooking($eventId: ID!, $firstName: String!, $lastName: String!, $notes: String) {
     createBooking(eventId: $eventId, firstName: $firstName, lastName: $lastName, notes: $notes) {
+      id
+      firstName
+      lastName
+      notes
+    }
+  }
+  """
+
+  @update_mutation """
+  mutation UpdateBooking($id: ID!, $firstName: String!, $lastName: String!, $notes: String) {
+    updateBooking(id: $id, firstName: $firstName, lastName: $lastName, notes: $notes) {
       id
       firstName
       lastName
@@ -84,5 +96,46 @@ defmodule PeekWeb.BookingMutationTest do
                "events" => [%{"bookings" => [%{"firstName" => "Jane", "lastName" => "Doe"}]}]
              }
            } = json_response(conn, 200)
+  end
+
+  test "updates an existing booking's fields", %{conn: conn, event: event} do
+    {:ok, booking} =
+      Bookings.create_booking(event.id, %{first_name: "John", last_name: "Smith"})
+
+    vars = %{
+      "id" => to_string(booking.id),
+      "firstName" => "Jonathan",
+      "lastName" => "Smithson",
+      "notes" => "Allergic to nuts"
+    }
+
+    conn = post(conn, "/api", query: @update_mutation, variables: vars)
+
+    assert %{
+             "data" => %{
+               "updateBooking" => %{
+                 "firstName" => "Jonathan",
+                 "lastName" => "Smithson",
+                 "notes" => "Allergic to nuts"
+               }
+             }
+           } = json_response(conn, 200)
+  end
+
+  test "returns a descriptive error when an update clashes with another name",
+       %{conn: conn, event: event} do
+    Bookings.create_booking(event.id, %{first_name: "John", last_name: "Smith"})
+    {:ok, jane} = Bookings.create_booking(event.id, %{first_name: "Jane", last_name: "Doe"})
+
+    vars = %{
+      "id" => to_string(jane.id),
+      "firstName" => "John",
+      "lastName" => "Smith"
+    }
+
+    conn = post(conn, "/api", query: @update_mutation, variables: vars)
+
+    assert %{"errors" => [%{"message" => message}]} = json_response(conn, 200)
+    assert message =~ "already exists"
   end
 end

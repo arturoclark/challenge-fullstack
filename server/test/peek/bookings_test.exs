@@ -70,6 +70,55 @@ defmodule Peek.BookingsTest do
     assert {:error, %Ecto.Changeset{}} = result
   end
 
+  test "can update a booking's fields", context do
+    %{event: event} = context
+    {:ok, booking} = Bookings.create_booking(event.id, %{first_name: "John", last_name: "Smith"})
+
+    result =
+      Bookings.update_booking(booking.id, %{
+        first_name: "Jonathan",
+        last_name: "Smithson",
+        notes: "Allergic to nuts"
+      })
+
+    assert {:ok, updated} = result
+    assert updated.id == booking.id
+    assert updated.first_name == "Jonathan"
+    assert updated.last_name == "Smithson"
+    assert updated.notes == "Allergic to nuts"
+  end
+
+  test "can't update a booking that doesn't exist" do
+    result = Bookings.update_booking(1042, %{first_name: "John", last_name: "Smith"})
+
+    assert {:error, _} = result
+  end
+
+  test "can't update a booking to clash with another name on the same event", context do
+    %{event: event} = context
+    Bookings.create_booking(event.id, %{first_name: "John", last_name: "Smith"})
+    {:ok, jane} = Bookings.create_booking(event.id, %{first_name: "Jane", last_name: "Doe"})
+
+    result = Bookings.update_booking(jane.id, %{first_name: "John", last_name: "Smith"})
+
+    assert {:error, %Ecto.Changeset{}} = result
+  end
+
+  test "can save a booking edit without changing its name", context do
+    %{event: event} = context
+    {:ok, booking} = Bookings.create_booking(event.id, %{first_name: "John", last_name: "Smith"})
+
+    result =
+      Bookings.update_booking(booking.id, %{
+        first_name: "John",
+        last_name: "Smith",
+        notes: "Updated notes"
+      })
+
+    assert {:ok, updated} = result
+    assert updated.notes == "Updated notes"
+  end
+
   test "the same name can be used on different events", context do
     %{event: event} = context
 

@@ -1,0 +1,18 @@
+mutation UpdateBooking(
+  $id: ID!
+  $firstName: String!
+  $lastName: String!
+  $notes: String
+) {
+  updateBooking(
+    id: $id
+    firstName: $firstName
+    lastName: $lastName
+    notes: $notes
+  ) {
+    id
+    firstName
+    lastName
+    notes
+  }
+}

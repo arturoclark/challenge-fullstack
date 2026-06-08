@@ -38,6 +38,16 @@ defmodule PeekWeb.Schema.Schema do
 
       resolve(&BookingResolver.create_booking/3)
     end
+
+    @desc "Update an existing booking"
+    field :update_booking, :booking do
+      arg(:id, non_null(:id))
+      arg(:first_name, non_null(:string))
+      arg(:last_name, non_null(:string))
+      arg(:notes, :string)
+
+      resolve(&BookingResolver.update_booking/3)
+    end
   end
 
   #

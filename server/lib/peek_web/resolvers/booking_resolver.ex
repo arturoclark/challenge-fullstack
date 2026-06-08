@@ -27,6 +27,25 @@ defmodule PeekWeb.Resolvers.BookingResolver do
     end
   end
 
+  @doc """
+  Updates an existing booking, returning a descriptive error if a booking with
+  the same name already exists on the event.
+  """
+  def update_booking(_parent, %{id: id} = args, _resolution) do
+    attrs = Map.take(args, [:first_name, :last_name, :notes])
+
+    case Bookings.update_booking(id, attrs) do
+      {:ok, booking} ->
+        {:ok, booking}
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        {:error, changeset_error_message(changeset)}
+
+      {:error, message} when is_binary(message) ->
+        {:error, message}
+    end
+  end
+
   defp changeset_error_message(changeset) do
     changeset.errors
     |> Enum.map(&format_error/1)

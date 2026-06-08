@@ -95,6 +95,47 @@ Every acceptance criterion from PRD §1, mapped to exactly what was implemented 
 
 ---
 
+## Step 3 — "Edit a Booking": complete rundown
+
+Every acceptance criterion from PRD §3, mapped to what was implemented and where.
+Because both the calendar modal and the `/events/:event_id` detail page render the
+shared **`<EventBookings>`** component, this single change covers **both surfaces**.
+
+| # | Acceptance criterion | Status | Implementation |
+|---|----------------------|--------|----------------|
+| 1 | Each booking is clickable / has an Edit button | ✅ | Per-booking **Edit** button in the bookings list (`client/app/components/event-bookings.hbs`, `data-test-edit-booking`). |
+| 2 | Edit opens a form pre-populated with current data | ✅ | `startEdit(booking)` seeds `editFirstName`/`editLastName`/`editNotes` from the booking; the inline edit form replaces that row's display. |
+| 3 | Operator can modify any field | ✅ | First name, last name, and notes inputs bound via `updateEditField`. |
+| 4 | On save, changes are persisted to the DB | ✅ | `updateBooking` mutation → `BookingResolver.update_booking/3` → `Bookings.update_booking/2` → `Repo.update`. |
+| 5 | List updates to reflect the changes | ✅ | On success the edit form closes and `onChanged()` re-fetches (`network-only`), so both modal and detail page show fresh data. |
+| 6 | Success or error feedback is shown | ✅ | Reuses the `feedback` banner; duplicate-name clashes surface the same descriptive constraint error as create. |
+
+Duplicate-name protection carries over for free: the unique index excludes the row's
+own values, so saving an edit without renaming is fine, while renaming to clash with
+another booking on the same event returns "A booking with this name already exists…".
+
+### Files touched for Step 3
+**Backend**
+- `server/lib/peek/bookings.ex` — `get_booking/1`, `update_booking/2`
+- `server/lib/peek_web/resolvers/booking_resolver.ex` — `update_booking/3`
+- `server/lib/peek_web/schema/schema.ex` — `updateBooking` mutation
+
+**Frontend**
+- `client/app/gql/mutations/update-booking.graphql` (new) + `.d.ts`
+- `client/app/services/apollo-service.ts` — `updateBooking` method
+- `client/app/components/event-bookings.ts` — edit state + actions (`startEdit`, `cancelEdit`, `updateEditField`, `submitEdit`)
+- `client/app/components/event-bookings.hbs` — inline per-booking edit form
+
+**Tests**
+- `server/test/peek/bookings_test.exs` — update fields, missing booking, clash, edit-without-rename
+- `server/test/peek_web/booking_mutation_test.exs` — update mutation, clash error
+
+### Verification
+- `mix test` → **17 tests, 0 failures**.
+- `eslint`, `ember-template-lint`, and `tsc --noEmit` clean on changed files.
+
+---
+
 ## Assumptions
 - **"Name" = first + last name**, compared **case-insensitively** ("John Smith" == "john smith").
 - **Duplicate detection lives in the DB** (unique index) rather than a pre-check query, so it's

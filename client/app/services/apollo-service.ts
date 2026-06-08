@@ -3,6 +3,7 @@ import { queryManager } from 'ember-apollo-client';
 import query from 'peek-client/gql/queries/events.graphql';
 import eventQuery from 'peek-client/gql/queries/event.graphql';
 import createBookingMutation from 'peek-client/gql/mutations/create-booking.graphql';
+import updateBookingMutation from 'peek-client/gql/mutations/update-booking.graphql';
 
 interface ErrorItem {
   message: string;
@@ -26,6 +27,13 @@ export interface Booking {
 
 interface CreateBookingArgs {
   eventId: string;
+  firstName: string;
+  lastName: string;
+  notes?: string;
+}
+
+interface UpdateBookingArgs {
+  id: string;
   firstName: string;
   lastName: string;
   notes?: string;
@@ -71,6 +79,23 @@ export default class ApolloService extends Service {
         },
       },
       'createBooking',
+    );
+
+    return booking as Booking;
+  }
+
+  async updateBooking(args: UpdateBookingArgs): Promise<Booking> {
+    const booking = await this.apollo.mutate(
+      {
+        mutation: updateBookingMutation,
+        variables: {
+          id: args.id,
+          firstName: args.firstName,
+          lastName: args.lastName,
+          notes: args.notes ?? null,
+        },
+      },
+      'updateBooking',
     );
 
     return booking as Booking;

@@ -30,4 +30,18 @@ defmodule Peek.Bookings do
         |> Repo.insert()
     end
   end
+
+  def get_booking(id), do: Repo.get(Booking, id)
+
+  def update_booking(id, attrs \\ %{}) do
+    case get_booking(id) do
+      nil ->
+        {:error, "booking not found"}
+
+      booking ->
+        booking
+        |> Booking.changeset(attrs)
+        |> Repo.update()
+    end
+  end
 end

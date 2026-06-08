@@ -41,6 +41,13 @@ export default class EventBookingsComponent extends Component<EventBookingsSigna
   @tracked lastName = '';
   @tracked notes = '';
 
+  // Inline edit state. `editingId` is the id of the booking currently being
+  // edited (null when none); the `edit*` fields back its pre-populated form.
+  @tracked editingId: string | null = null;
+  @tracked editFirstName = '';
+  @tracked editLastName = '';
+  @tracked editNotes = '';
+
   // The booking list is always driven by the parent-provided event, so it
   // stays correct when the parent re-fetches after a create.
   get bookings(): Booking[] {
@@ -67,6 +74,72 @@ export default class EventBookingsComponent extends Component<EventBookingsSigna
   toggleForm(): void {
     this.showForm = !this.showForm;
     this.feedback = null;
+  }
+
+  // True when the given booking is the one currently being edited.
+  isEditing = (id: string): boolean => this.editingId === id;
+
+  @action
+  startEdit(booking: Booking): void {
+    this.editingId = booking.id;
+    this.editFirstName = booking.firstName;
+    this.editLastName = booking.lastName;
+    this.editNotes = booking.notes ?? '';
+    this.feedback = null;
+  }
+
+  @action
+  cancelEdit(): void {
+    this.editingId = null;
+  }
+
+  @action
+  updateEditField(
+    field: 'editFirstName' | 'editLastName' | 'editNotes',
+    evt: { target: { value: string } },
+  ): void {
+    this[field] = evt.target.value;
+  }
+
+  @action
+  async submitEdit(evt: { preventDefault: () => void }): Promise<void> {
+    evt.preventDefault();
+    if (this.isSubmitting || this.editingId === null) return;
+
+    const firstName = this.editFirstName.trim();
+    const lastName = this.editLastName.trim();
+
+    if (!firstName || !lastName) {
+      this.feedback = {
+        type: 'error',
+        message: 'First name and last name are required.',
+      };
+      return;
+    }
+
+    this.isSubmitting = true;
+    this.feedback = null;
+
+    try {
+      const booking = await this.apolloService.updateBooking({
+        id: this.editingId,
+        firstName,
+        lastName,
+        notes: this.editNotes.trim() || undefined,
+      });
+
+      this.feedback = {
+        type: 'success',
+        message: `Booking updated for ${booking.firstName} ${booking.lastName}.`,
+      };
+      this.editingId = null;
+      // Let the parent re-fetch so the persisted changes show in the list.
+      await this.args.onChanged?.();
+    } catch (e: unknown) {
+      this.feedback = { type: 'error', message: this.extractErrorMessage(e) };
+    } finally {
+      this.isSubmitting = false;
+    }
   }
 
   @action
@@ -133,6 +206,6 @@ export default class EventBookingsComponent extends Component<EventBookingsSigna
     if (err?.errors?.length) {
       return err.errors.map((item) => item.message).join(', ');
     }
-    return err?.message || 'Something went wrong creating the booking.';
+    return err?.message || 'Something went wrong saving the booking.';
   }
 }
