@@ -1,6 +1,8 @@
 import Service from '@ember/service';
 import { queryManager } from 'ember-apollo-client';
 import query from 'peek-client/gql/queries/events.graphql';
+import eventQuery from 'peek-client/gql/queries/event.graphql';
+import createBookingMutation from 'peek-client/gql/mutations/create-booking.graphql';
 
 interface ErrorItem {
   message: string;
@@ -15,8 +17,23 @@ interface ErrorStatus {
   message: string;
 }
 
+export interface Booking {
+  id: string;
+  firstName: string;
+  lastName: string;
+  notes: string | null;
+}
+
+interface CreateBookingArgs {
+  eventId: string;
+  firstName: string;
+  lastName: string;
+  notes?: string;
+}
+
 interface ApolloClient {
   query(options: Record<string, unknown>, key?: string): Promise<unknown>;
+  mutate(options: Record<string, unknown>, key?: string): Promise<unknown>;
 }
 
 export default class ApolloService extends Service {
@@ -29,7 +46,34 @@ export default class ApolloService extends Service {
   }
 
   async fetchAllEvents(): Promise<unknown> {
-    return await this.apollo.query({ query }, 'events');
+    return await this.apollo.query(
+      { query, fetchPolicy: 'network-only' },
+      'events',
+    );
+  }
+
+  async fetchEvent(id: string): Promise<unknown> {
+    return await this.apollo.query(
+      { query: eventQuery, variables: { id }, fetchPolicy: 'network-only' },
+      'event',
+    );
+  }
+
+  async createBooking(args: CreateBookingArgs): Promise<Booking> {
+    const booking = await this.apollo.mutate(
+      {
+        mutation: createBookingMutation,
+        variables: {
+          eventId: args.eventId,
+          firstName: args.firstName,
+          lastName: args.lastName,
+          notes: args.notes ?? null,
+        },
+      },
+      'createBooking',
+    );
+
+    return booking as Booking;
   }
 }
 

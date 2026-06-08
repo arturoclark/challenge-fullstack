@@ -1,0 +1,138 @@
+import Component from '@glimmer/component';
+import { tracked } from '@glimmer/tracking';
+import { action } from '@ember/object';
+import { service } from '@ember/service';
+import ApolloService, { type Booking } from '../services/apollo-service';
+
+interface EventArg {
+  id: string;
+  title: string;
+  start: string;
+  duration: number;
+  bookings?: Booking[];
+}
+
+export interface EventBookingsSignature {
+  Args: {
+    event: EventArg;
+    // Called after a booking is created so the parent can re-fetch fresh data.
+    onChanged?: () => void | Promise<void>;
+  };
+}
+
+interface Feedback {
+  type: 'success' | 'error';
+  message: string;
+}
+
+/**
+ * Renders an event's read-only details, its list of bookings, and a
+ * "New Booking" form. Shared between the calendar modal and the event
+ * detail page so both surfaces behave identically.
+ */
+export default class EventBookingsComponent extends Component<EventBookingsSignature> {
+  @service declare apolloService: ApolloService;
+
+  @tracked showForm = false;
+  @tracked feedback: Feedback | null = null;
+  @tracked isSubmitting = false;
+
+  @tracked firstName = '';
+  @tracked lastName = '';
+  @tracked notes = '';
+
+  // The booking list is always driven by the parent-provided event, so it
+  // stays correct when the parent re-fetches after a create.
+  get bookings(): Booking[] {
+    return this.args.event.bookings ?? [];
+  }
+
+  get formattedDate(): string {
+    return new Date(this.args.event.start).toLocaleDateString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+  }
+
+  get formattedTime(): string {
+    return new Date(this.args.event.start).toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  @action
+  toggleForm(): void {
+    this.showForm = !this.showForm;
+    this.feedback = null;
+  }
+
+  @action
+  updateField(
+    field: 'firstName' | 'lastName' | 'notes',
+    evt: { target: { value: string } },
+  ): void {
+    this[field] = evt.target.value;
+  }
+
+  @action
+  async submitBooking(evt: { preventDefault: () => void }): Promise<void> {
+    evt.preventDefault();
+    if (this.isSubmitting) return;
+
+    const firstName = this.firstName.trim();
+    const lastName = this.lastName.trim();
+
+    if (!firstName || !lastName) {
+      this.feedback = {
+        type: 'error',
+        message: 'First name and last name are required.',
+      };
+      return;
+    }
+
+    this.isSubmitting = true;
+    this.feedback = null;
+
+    try {
+      const booking = await this.apolloService.createBooking({
+        eventId: this.args.event.id,
+        firstName,
+        lastName,
+        notes: this.notes.trim() || undefined,
+      });
+
+      this.feedback = {
+        type: 'success',
+        message: `Booking created for ${booking.firstName} ${booking.lastName}.`,
+      };
+      this.resetForm();
+      this.showForm = false;
+      // Let the parent re-fetch so the persisted booking shows in the list.
+      await this.args.onChanged?.();
+    } catch (e: unknown) {
+      this.feedback = { type: 'error', message: this.extractErrorMessage(e) };
+    } finally {
+      this.isSubmitting = false;
+    }
+  }
+
+  private resetForm(): void {
+    this.firstName = '';
+    this.lastName = '';
+    this.notes = '';
+  }
+
+  private extractErrorMessage(e: unknown): string {
+    const err = e as {
+      errors?: { message: string }[];
+      message?: string;
+    };
+    if (err?.errors?.length) {
+      return err.errors.map((item) => item.message).join(', ');
+    }
+    return err?.message || 'Something went wrong creating the booking.';
+  }
+}

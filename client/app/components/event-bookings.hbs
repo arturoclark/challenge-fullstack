@@ -1,0 +1,135 @@
+<div ...attributes>
+  <div class="mb-4">
+    <h2 class="text-2xl font-bold text-gray-900" data-test-event-detail-title>
+      {{@event.title}}
+    </h2>
+    <p class="text-gray-600 mt-1" data-test-event-detail-date>
+      {{this.formattedDate}}
+    </p>
+    <p class="text-gray-500 text-sm mt-1">
+      <span data-test-event-detail-time>{{this.formattedTime}}</span>
+      •
+      <span data-test-event-detail-duration>{{@event.duration}}</span>
+      min
+    </p>
+  </div>
+
+  {{#if this.feedback}}
+    <div
+      class="mb-4 px-4 py-3 rounded-lg text-sm
+        {{if (eq this.feedback.type "success")
+          "bg-green-100 text-green-800 border border-green-200"
+          "bg-red-100 text-red-800 border border-red-200"
+        }}"
+      data-test-feedback
+      data-test-feedback-type="{{this.feedback.type}}"
+    >
+      {{this.feedback.message}}
+    </div>
+  {{/if}}
+
+  <div class="flex justify-between items-center mb-3">
+    <h3 class="text-lg font-semibold text-gray-900">
+      Bookings
+      <span class="text-gray-400 text-sm font-normal">({{this.bookings.length}})</span>
+    </h3>
+    {{#unless this.showForm}}
+      <button
+        type="button"
+        class="px-3 py-1.5 bg-purple-600 text-white text-sm rounded-lg hover:bg-purple-700 transition-colors"
+        {{on "click" this.toggleForm}}
+        data-test-new-booking
+      >
+        + New Booking
+      </button>
+    {{/unless}}
+  </div>
+
+  <div class="space-y-2 mb-4">
+    {{#each this.bookings as |booking|}}
+      <div class="p-3 rounded-lg bg-gray-50 border border-gray-200" data-test-booking>
+        <div class="font-medium text-gray-900" data-test-booking-name>
+          {{booking.firstName}}
+          {{booking.lastName}}
+        </div>
+        {{#if booking.notes}}
+          <div class="text-sm text-gray-600 mt-1" data-test-booking-notes>
+            {{booking.notes}}
+          </div>
+        {{/if}}
+      </div>
+    {{else}}
+      <p class="text-gray-400 text-sm italic" data-test-no-bookings>
+        No bookings yet.
+      </p>
+    {{/each}}
+  </div>
+
+  {{#if this.showForm}}
+    <form
+      class="border-t border-gray-200 pt-4 space-y-3"
+      {{on "submit" this.submitBooking}}
+      data-test-booking-form
+    >
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="booking-first-name">
+          First name
+          <span class="text-red-500">*</span>
+        </label>
+        <input
+          id="booking-first-name"
+          type="text"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+          value={{this.firstName}}
+          {{on "input" (fn this.updateField "firstName")}}
+          required
+          data-test-first-name
+        />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="booking-last-name">
+          Last name
+          <span class="text-red-500">*</span>
+        </label>
+        <input
+          id="booking-last-name"
+          type="text"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+          value={{this.lastName}}
+          {{on "input" (fn this.updateField "lastName")}}
+          required
+          data-test-last-name
+        />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="booking-notes">
+          Notes
+        </label>
+        <textarea
+          id="booking-notes"
+          rows="2"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+          {{on "input" (fn this.updateField "notes")}}
+          data-test-notes
+        >{{this.notes}}</textarea>
+      </div>
+      <div class="flex gap-2 justify-end pt-1">
+        <button
+          type="button"
+          class="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
+          {{on "click" this.toggleForm}}
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:opacity-50"
+          disabled={{this.isSubmitting}}
+          data-test-submit-booking
+        >
+          {{if this.isSubmitting "Saving..." "Create Booking"}}
+        </button>
+      </div>
+    </form>
+  {{/if}}
+</div>

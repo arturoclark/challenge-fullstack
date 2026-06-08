@@ -2,10 +2,11 @@ import Config
 
 # Configure your database
 config :peek, Peek.Repo,
-  username: "postgres",
-  password: "postgres",
+  username: "root",
+  password: "123",
   database: "peek",
   # Docker requirement
+  port: 5435,
   hostname: System.get_env("PGHOST") || "127.0.0.1",
   show_sensitive_data_on_connection_error: true,
   pool_size: 10

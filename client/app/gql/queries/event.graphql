@@ -1,0 +1,14 @@
+query Event($id: ID!) {
+  event(id: $id) {
+    id
+    title
+    start
+    duration
+    bookings {
+      id
+      firstName
+      lastName
+      notes
+    }
+  }
+}

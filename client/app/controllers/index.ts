@@ -1,12 +1,15 @@
 import Controller from '@ember/controller';
 import { tracked } from '@glimmer/tracking';
 import { action } from '@ember/object';
+import { service } from '@ember/service';
+import ApolloService, { type Booking } from '../services/apollo-service';
 
 interface Event {
   id: string;
   title: string;
   start: string;
   duration: number;
+  bookings?: Booking[];
 }
 
 interface CalendarDay {
@@ -17,9 +20,15 @@ interface CalendarDay {
 }
 
 export default class IndexController extends Controller {
-  declare model: Event[];
+  @service declare apolloService: ApolloService;
+
+  // Tracked so re-seeding from the server after a mutation re-renders the calendar.
+  @tracked model: Event[] = [];
 
   @tracked currentDate = new Date();
+
+  // The event whose detail/booking modal is open.
+  @tracked selectedEvent: Event | null = null;
 
   get currentMonth(): string {
     return this.currentDate.toLocaleDateString('en-US', {
@@ -153,6 +162,34 @@ export default class IndexController extends Controller {
 
   @action
   selectEvent(event: Event): void {
-    console.log('Selected event:', event);
+    this.selectedEvent = event;
+  }
+
+  @action
+  stopPropagation(evt: { stopPropagation: () => void }): void {
+    evt.stopPropagation();
+  }
+
+  @action
+  closeModal(): void {
+    this.selectedEvent = null;
+  }
+
+  // Re-fetch events from the server and re-point the open modal at the fresh
+  // event so newly persisted bookings are reflected (network-only, see service).
+  @action
+  async refreshEvents(): Promise<void> {
+    const response = await this.apolloService.fetchAllEvents();
+    const events = Array.isArray(response)
+      ? response
+      : ((response as { events?: Event[] })?.events ?? []);
+    this.model = events;
+
+    if (this.selectedEvent) {
+      const fresh = events.find((e) => e.id === this.selectedEvent?.id);
+      if (fresh) {
+        this.selectedEvent = fresh;
+      }
+    }
   }
 }

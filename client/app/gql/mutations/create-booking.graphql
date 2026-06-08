@@ -1,0 +1,18 @@
+mutation CreateBooking(
+  $eventId: ID!
+  $firstName: String!
+  $lastName: String!
+  $notes: String
+) {
+  createBooking(
+    eventId: $eventId
+    firstName: $firstName
+    lastName: $lastName
+    notes: $notes
+  ) {
+    id
+    firstName
+    lastName
+    notes
+  }
+}

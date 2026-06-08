@@ -17,6 +17,27 @@ defmodule PeekWeb.Schema.Schema do
     field :events, list_of(:event) do
       resolve(&EventResolver.events/3)
     end
+
+    @desc "Get a single event by id"
+    field :event, :event do
+      arg(:id, non_null(:id))
+      resolve(&EventResolver.event/3)
+    end
+  end
+
+  #
+  # Mutations
+  #
+  mutation do
+    @desc "Create a booking for an event"
+    field :create_booking, :booking do
+      arg(:event_id, non_null(:id))
+      arg(:first_name, non_null(:string))
+      arg(:last_name, non_null(:string))
+      arg(:notes, :string)
+
+      resolve(&BookingResolver.create_booking/3)
+    end
   end
 
   #
@@ -36,7 +57,9 @@ defmodule PeekWeb.Schema.Schema do
   # Booking Object
   #
   object :booking do
+    field :id, non_null(:id)
     field :first_name, non_null(:string)
     field :last_name, non_null(:string)
+    field :notes, :string
   end
 end

@@ -4,5 +4,11 @@ query {
     title
     start
     duration
+    bookings {
+      id
+      firstName
+      lastName
+      notes
+    }
   }
 }

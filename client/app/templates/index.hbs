@@ -65,3 +65,46 @@
     </div>
   </div>
 </div>
+
+{{#if this.selectedEvent}}
+  {{! template-lint-disable no-invalid-interactive }}
+  {{! Backdrop click closes the modal; inner panel stops propagation. }}
+  <div
+    class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+    {{on "click" this.closeModal}}
+    data-test-booking-modal
+  >
+    {{! Stop propagation so clicks inside the panel don't close the modal }}
+    <div
+      class="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto"
+      {{on "click" this.stopPropagation}}
+      role="dialog"
+    >
+      <div class="flex justify-end items-center gap-4 px-6 pt-4">
+        <LinkTo
+          @route="event"
+          @model={{this.selectedEvent.id}}
+          class="text-sm text-purple-600 hover:text-purple-800"
+          data-test-open-detail
+        >
+          Open full page →
+        </LinkTo>
+        <button
+          type="button"
+          class="text-gray-400 hover:text-gray-600 text-2xl leading-none"
+          {{on "click" this.closeModal}}
+          aria-label="Close"
+          data-test-close-modal
+        >
+          ×
+        </button>
+      </div>
+
+      <EventBookings
+        @event={{this.selectedEvent}}
+        @onChanged={{this.refreshEvents}}
+        class="p-6 pt-2"
+      />
+    </div>
+  </div>
+{{/if}}

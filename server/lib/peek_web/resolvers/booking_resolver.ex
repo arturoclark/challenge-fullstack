@@ -1,6 +1,57 @@
 defmodule PeekWeb.Resolvers.BookingResolver do
-  def get_bookings(_, _, _) do
-    # TODO
-    {:ok, nil}
+  alias Peek.Bookings
+
+  @doc """
+  Resolves the `bookings` field on an event. The parent event is the first arg.
+  """
+  def get_bookings(%{id: event_id}, _args, _resolution) do
+    Bookings.get_bookings(event_id)
+  end
+
+  @doc """
+  Creates a booking for an event, returning a descriptive error if a booking
+  with the same name already exists on that event.
+  """
+  def create_booking(_parent, %{event_id: event_id} = args, _resolution) do
+    attrs = Map.take(args, [:first_name, :last_name, :notes])
+
+    case Bookings.create_booking(event_id, attrs) do
+      {:ok, booking} ->
+        {:ok, booking}
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        {:error, changeset_error_message(changeset)}
+
+      {:error, message} when is_binary(message) ->
+        {:error, message}
+    end
+  end
+
+  defp changeset_error_message(changeset) do
+    changeset.errors
+    |> Enum.map(&format_error/1)
+    |> Enum.uniq()
+    |> Enum.join("; ")
+  end
+
+  # Constraint messages (e.g. the duplicate-name unique index) are already
+  # written as complete, operator-friendly sentences, so return them verbatim.
+  # Validation errors get their field name prepended ("First name can't be blank").
+  defp format_error({field, {message, opts}}) do
+    if Keyword.has_key?(opts, :constraint) do
+      interpolate(message, opts)
+    else
+      "#{humanize(field)} #{interpolate(message, opts)}" |> String.trim()
+    end
+  end
+
+  defp interpolate(message, opts) do
+    Enum.reduce(opts, message, fn {key, value}, acc ->
+      String.replace(acc, "%{#{key}}", to_string(value))
+    end)
+  end
+
+  defp humanize(field) do
+    field |> to_string() |> String.replace("_", " ") |> String.capitalize()
   end
 end
