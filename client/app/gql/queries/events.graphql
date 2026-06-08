@@ -9,6 +9,8 @@ query {
       firstName
       lastName
       notes
+      insertedAt
+      updatedAt
     }
   }
 }

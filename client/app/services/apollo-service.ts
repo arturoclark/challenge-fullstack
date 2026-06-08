@@ -34,6 +34,8 @@ export interface Booking {
   notes: string | null;
   status?: string;
   cancelledAt?: string | null;
+  insertedAt?: string | null;
+  updatedAt?: string | null;
 }
 
 interface CreateBookingArgs {

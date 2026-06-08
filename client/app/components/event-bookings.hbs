@@ -135,6 +135,16 @@
                   {{booking.notes}}
                 </div>
               {{/if}}
+              {{#if booking.insertedAt}}
+                <div class="text-xs text-gray-400 mt-1" data-test-booking-timestamps>
+                  Booked
+                  {{this.formatTimestamp booking.insertedAt}}
+                  {{#if (this.wasEdited booking)}}
+                    • edited
+                    {{this.formatTimestamp booking.updatedAt}}
+                  {{/if}}
+                </div>
+              {{/if}}
             </div>
             <div class="flex gap-1 shrink-0">
               <button

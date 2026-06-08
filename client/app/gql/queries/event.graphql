@@ -9,6 +9,8 @@ query Event($id: ID!) {
       firstName
       lastName
       notes
+      insertedAt
+      updatedAt
     }
   }
 }

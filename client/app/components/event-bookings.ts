@@ -92,6 +92,21 @@ export default class EventBookingsComponent extends Component<EventBookingsSigna
   // True when the given booking is the one currently being edited.
   isEditing = (id: string): boolean => this.editingId === id;
 
+  // Formats a booking timestamp (inserted_at / updated_at) for display.
+  // The backend returns naive datetimes, which `Date` reads as local time.
+  formatTimestamp = (iso?: string | null): string => {
+    if (!iso) return '';
+    return new Date(iso).toLocaleString('en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+  };
+
+  // True when a booking has been modified since it was created, so the list can
+  // surface an "edited" timestamp alongside the original "booked" time.
+  wasEdited = (booking: Booking): boolean =>
+    !!booking.updatedAt && booking.updatedAt !== booking.insertedAt;
+
   @action
   startEdit(booking: Booking): void {
     this.editingId = booking.id;

@@ -82,5 +82,7 @@ defmodule PeekWeb.Schema.Schema do
     field :notes, :string
     field :status, non_null(:string)
     field :cancelled_at, :datetime
+    field :inserted_at, non_null(:naive_datetime)
+    field :updated_at, non_null(:naive_datetime)
   end
 end
