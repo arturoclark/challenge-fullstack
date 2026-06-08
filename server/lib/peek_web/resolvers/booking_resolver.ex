@@ -46,6 +46,23 @@ defmodule PeekWeb.Resolvers.BookingResolver do
     end
   end
 
+  @doc """
+  Cancels a booking (soft-delete), returning the cancelled booking so the client
+  can confirm which one was removed.
+  """
+  def cancel_booking(_parent, %{id: id}, _resolution) do
+    case Bookings.cancel_booking(id) do
+      {:ok, booking} ->
+        {:ok, booking}
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        {:error, changeset_error_message(changeset)}
+
+      {:error, message} when is_binary(message) ->
+        {:error, message}
+    end
+  end
+
   defp changeset_error_message(changeset) do
     changeset.errors
     |> Enum.map(&format_error/1)

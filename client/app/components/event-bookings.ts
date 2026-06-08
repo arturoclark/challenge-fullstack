@@ -48,6 +48,10 @@ export default class EventBookingsComponent extends Component<EventBookingsSigna
   @tracked editLastName = '';
   @tracked editNotes = '';
 
+  // The booking awaiting cancel-confirmation (null when the dialog is closed).
+  // Drives the in-app confirmation modal instead of a native `window.confirm`.
+  @tracked pendingCancel: Booking | null = null;
+
   // The booking list is always driven by the parent-provided event, so it
   // stays correct when the parent re-fetches after a create.
   get bookings(): Booking[] {
@@ -136,6 +140,54 @@ export default class EventBookingsComponent extends Component<EventBookingsSigna
       // Let the parent re-fetch so the persisted changes show in the list.
       await this.args.onChanged?.();
     } catch (e: unknown) {
+      this.feedback = { type: 'error', message: this.extractErrorMessage(e) };
+    } finally {
+      this.isSubmitting = false;
+    }
+  }
+
+  // Opens the in-app confirmation dialog for the given booking.
+  @action
+  requestCancel(booking: Booking): void {
+    if (this.isSubmitting) return;
+    this.pendingCancel = booking;
+  }
+
+  // Dismisses the confirmation dialog without cancelling anything.
+  @action
+  dismissCancel(): void {
+    this.pendingCancel = null;
+  }
+
+  // Keeps clicks inside the dialog panel from reaching the backdrop handler.
+  @action
+  stopPropagation(evt: { stopPropagation: () => void }): void {
+    evt.stopPropagation();
+  }
+
+  @action
+  async confirmCancel(): Promise<void> {
+    const booking = this.pendingCancel;
+    if (this.isSubmitting || booking === null) return;
+
+    this.isSubmitting = true;
+    this.feedback = null;
+
+    try {
+      await this.apolloService.cancelBooking(booking.id);
+
+      // If we were editing the booking we just cancelled, drop the edit form.
+      if (this.editingId === booking.id) this.editingId = null;
+
+      this.feedback = {
+        type: 'success',
+        message: `Booking cancelled for ${booking.firstName} ${booking.lastName}.`,
+      };
+      this.pendingCancel = null;
+      // Let the parent re-fetch so the cancelled booking drops out of the list.
+      await this.args.onChanged?.();
+    } catch (e: unknown) {
+      this.pendingCancel = null;
       this.feedback = { type: 'error', message: this.extractErrorMessage(e) };
     } finally {
       this.isSubmitting = false;

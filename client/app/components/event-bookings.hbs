@@ -136,14 +136,25 @@
                 </div>
               {{/if}}
             </div>
-            <button
-              type="button"
-              class="px-2.5 py-1 text-sm text-purple-600 hover:text-purple-800 transition-colors shrink-0"
-              {{on "click" (fn this.startEdit booking)}}
-              data-test-edit-booking
-            >
-              Edit
-            </button>
+            <div class="flex gap-1 shrink-0">
+              <button
+                type="button"
+                class="px-2.5 py-1 text-sm text-purple-600 hover:text-purple-800 transition-colors"
+                {{on "click" (fn this.startEdit booking)}}
+                data-test-edit-booking
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                class="px-2.5 py-1 text-sm text-red-600 hover:text-red-800 transition-colors disabled:opacity-50"
+                disabled={{this.isSubmitting}}
+                {{on "click" (fn this.requestCancel booking)}}
+                data-test-cancel-booking
+              >
+                Cancel
+              </button>
+            </div>
           </div>
         {{/if}}
       </div>
@@ -220,5 +231,55 @@
         </button>
       </div>
     </form>
+  {{/if}}
+
+  {{#if this.pendingCancel}}
+    {{! template-lint-disable no-invalid-interactive }}
+    {{! Backdrop click dismisses; inner panel stops propagation. Anchored to the
+        top of the window, where the native browser confirm dialog appears. }}
+    <div
+      class="fixed inset-0 bg-black/50 flex items-start justify-center p-4 z-[60]"
+      {{on "click" this.dismissCancel}}
+      data-test-cancel-dialog
+    >
+      <div
+        class="bg-white rounded-xl shadow-2xl w-full max-w-md mt-4"
+        {{on "click" this.stopPropagation}}
+        role="alertdialog"
+        aria-label="Cancel booking confirmation"
+      >
+        <div class="p-6">
+          <h3 class="text-lg font-semibold text-gray-900">
+            Cancel this booking?
+          </h3>
+          <p class="text-gray-600 mt-2 text-sm" data-test-cancel-dialog-message>
+            This will cancel the booking for
+            <span class="font-medium text-gray-900">
+              {{this.pendingCancel.firstName}}
+              {{this.pendingCancel.lastName}}
+            </span>. It will no longer show for this event.
+          </p>
+          <div class="flex gap-2 justify-end mt-6">
+            <button
+              type="button"
+              class="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
+              {{on "click" this.dismissCancel}}
+              data-test-cancel-dialog-dismiss
+            >
+              Keep Booking
+            </button>
+            <button
+              type="button"
+              class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50"
+              disabled={{this.isSubmitting}}
+              {{on "click" this.confirmCancel}}
+              data-test-cancel-dialog-confirm
+            >
+              {{if this.isSubmitting "Cancelling..." "Cancel Booking"}}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   {{/if}}
 </div>

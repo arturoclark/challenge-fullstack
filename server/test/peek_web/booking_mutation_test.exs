@@ -26,6 +26,18 @@ defmodule PeekWeb.BookingMutationTest do
   }
   """
 
+  @cancel_mutation """
+  mutation CancelBooking($id: ID!) {
+    cancelBooking(id: $id) {
+      id
+      firstName
+      lastName
+      status
+      cancelledAt
+    }
+  }
+  """
+
   @events_with_bookings """
   {
     events {
@@ -137,5 +149,38 @@ defmodule PeekWeb.BookingMutationTest do
 
     assert %{"errors" => [%{"message" => message}]} = json_response(conn, 200)
     assert message =~ "already exists"
+  end
+
+  test "cancels a booking and it no longer appears in the event's list",
+       %{conn: conn, event: event} do
+    {:ok, booking} =
+      Bookings.create_booking(event.id, %{first_name: "John", last_name: "Smith"})
+
+    conn = post(conn, "/api", query: @cancel_mutation, variables: %{"id" => to_string(booking.id)})
+
+    assert %{
+             "data" => %{
+               "cancelBooking" => %{
+                 "firstName" => "John",
+                 "lastName" => "Smith",
+                 "status" => "cancelled",
+                 "cancelledAt" => cancelled_at
+               }
+             }
+           } = json_response(conn, 200)
+
+    assert cancelled_at != nil
+
+    conn = post(conn, "/api", query: @events_with_bookings)
+
+    assert %{"data" => %{"events" => [%{"bookings" => []}]}} = json_response(conn, 200)
+  end
+
+  test "returns a descriptive error when cancelling a booking that doesn't exist",
+       %{conn: conn} do
+    conn = post(conn, "/api", query: @cancel_mutation, variables: %{"id" => "1042"})
+
+    assert %{"errors" => [%{"message" => message}]} = json_response(conn, 200)
+    assert message =~ "not found"
   end
 end

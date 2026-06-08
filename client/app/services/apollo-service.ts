@@ -4,6 +4,7 @@ import query from 'peek-client/gql/queries/events.graphql';
 import eventQuery from 'peek-client/gql/queries/event.graphql';
 import createBookingMutation from 'peek-client/gql/mutations/create-booking.graphql';
 import updateBookingMutation from 'peek-client/gql/mutations/update-booking.graphql';
+import cancelBookingMutation from 'peek-client/gql/mutations/cancel-booking.graphql';
 
 interface ErrorItem {
   message: string;
@@ -23,6 +24,8 @@ export interface Booking {
   firstName: string;
   lastName: string;
   notes: string | null;
+  status?: string;
+  cancelledAt?: string | null;
 }
 
 interface CreateBookingArgs {
@@ -96,6 +99,18 @@ export default class ApolloService extends Service {
         },
       },
       'updateBooking',
+    );
+
+    return booking as Booking;
+  }
+
+  async cancelBooking(id: string): Promise<Booking> {
+    const booking = await this.apollo.mutate(
+      {
+        mutation: cancelBookingMutation,
+        variables: { id },
+      },
+      'cancelBooking',
     );
 
     return booking as Booking;

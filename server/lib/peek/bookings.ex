@@ -11,6 +11,7 @@ defmodule Peek.Bookings do
     query =
       Booking
       |> where(event_id: ^event_id)
+      |> where(status: "active")
 
     {:ok, Repo.all(query)}
   end
@@ -41,6 +42,18 @@ defmodule Peek.Bookings do
       booking ->
         booking
         |> Booking.changeset(attrs)
+        |> Repo.update()
+    end
+  end
+
+  def cancel_booking(id) do
+    case get_booking(id) do
+      nil ->
+        {:error, "booking not found"}
+
+      booking ->
+        booking
+        |> Booking.cancel_changeset()
         |> Repo.update()
     end
   end

@@ -136,19 +136,72 @@ another booking on the same event returns "A booking with this name already exis
 
 ---
 
+## Step 4 — "Cancel a Booking": complete rundown
+
+Every acceptance criterion from PRD §4, mapped to what was implemented and where.
+Like Step 3, the shared **`<EventBookings>`** component means this covers **both**
+the calendar modal and the `/events/:event_id` detail page.
+
+**Cancellation is a soft-delete:** the row is retained in the DB, flagged
+`status = "cancelled"` with a `cancelled_at` timestamp, and excluded from the event's
+active booking list — so history is preserved while the booking "no longer shows."
+
+| # | Acceptance criterion | Status | Implementation |
+|---|----------------------|--------|----------------|
+| 1 | Each booking has a "Cancel" button | ✅ | Per-booking red **Cancel** button next to Edit (`client/app/components/event-bookings.hbs`, `data-test-cancel-booking`). |
+| 2 | Clicking it removes the booking from the event | ✅ | `cancelBooking` mutation → `BookingResolver.cancel_booking/3` → `Bookings.cancel_booking/1` → `Booking.cancel_changeset/1` → `Repo.update` (sets `status`/`cancelled_at`). |
+| 3 | Confirmation dialog | ✅ | A custom in-app confirm dialog (backdrop + white rounded panel, red "Cancel Booking" / "Keep Booking" actions) styled like the app's event modal, anchored to the top of the window where a native browser alert would appear (`data-test-cancel-dialog`). `requestCancel` opens it, `confirmCancel` runs the mutation, `dismissCancel`/backdrop closes it. |
+| 4 | Booking no longer shows for the event | ✅ | `get_bookings/1` filters `status: "active"`; after cancel, `onChanged()` re-fetches (`network-only`) so the row drops out on both surfaces; if the row was mid-edit, the edit form is dismissed. |
+| 5 | List updates immediately | ✅ | Same parent re-fetch; a green success banner ("Booking cancelled for …") confirms the action. |
+
+Cancelling a non-existent booking returns a descriptive `"booking not found"` error
+surfaced via the same `feedback` banner used by create/edit.
+
+**Re-booking after cancel:** the duplicate-name unique index is now **partial**
+(`WHERE status = 'active'`), so a guest who cancels can be re-booked under the same name
+on the same event, while two *active* bookings still can't share a name.
+
+### Files touched for Step 4
+**Backend**
+- `server/priv/repo/migrations/20260608130000_add_booking_cancellation.exs` (new) — `status` + `cancelled_at` columns; partial unique index scoped to active rows
+- `server/lib/peek/bookings/booking.ex` — `status`/`cancelled_at` fields + `cancel_changeset/1`
+- `server/lib/peek/bookings.ex` — `cancel_booking/1`; `get_bookings/1` filters active
+- `server/lib/peek_web/resolvers/booking_resolver.ex` — `cancel_booking/3`
+- `server/lib/peek_web/schema/schema.ex` — `cancelBooking` mutation; `status`/`cancelledAt` on `:booking`
+
+**Frontend**
+- `client/app/gql/mutations/cancel-booking.graphql` (new) + `.graphql.d.ts`
+- `client/app/services/apollo-service.ts` — `cancelBooking` method; `status`/`cancelledAt` on `Booking` type
+- `client/app/components/event-bookings.ts` — `requestCancel`/`confirmCancel`/`dismissCancel` actions + `pendingCancel` state (custom dialog, no native `window.confirm`)
+- `client/app/components/event-bookings.hbs` — per-booking Cancel button + custom top-anchored confirmation dialog
+
+**Tests**
+- `server/test/peek/bookings_test.exs` — cancel sets status/timestamp & hides from list (row retained), cancel missing, re-book same name after cancel
+- `server/test/peek_web/booking_mutation_test.exs` — cancel mutation (status `cancelled` + `cancelledAt`, gone from event list), missing-booking error
+
+### Verification
+- `mix test` → **22 tests, 0 failures**.
+- `eslint`, `ember-template-lint`, and `tsc --noEmit` clean on changed files.
+
+---
+
 ## Assumptions
 - **"Name" = first + last name**, compared **case-insensitively** ("John Smith" == "john smith").
 - **Duplicate detection lives in the DB** (unique index) rather than a pre-check query, so it's
   race-safe; the changeset turns the constraint violation into a readable error.
 - The PRD's "New Booking CTA on calendar **or** event detail page" is satisfied with a single
   modal opened from the calendar — there is no separate detail route yet.
-- Cancelled/deleted bookings are out of scope here (PRD §4), so no soft-delete.
+- Cancelling a booking is a **soft-delete**: the row is kept and flagged
+  `status = "cancelled"` with a `cancelled_at` timestamp, so cancellations are auditable
+  and recoverable. The active-only `get_bookings` filter is what makes it "no longer show."
+- The duplicate-name unique index is **partial** (`WHERE status = 'active'`) so a cancelled
+  guest can re-book under the same name without tripping the constraint.
 
 ## Prioritization
-- Built §1 end-to-end plus just enough of §2 (the booking list) to prove the create flow.
-- Skipped §3 (Edit) and §4 (Cancel) to keep a focused, working, tested slice per the PRD's
-  "don't build everything" guidance. The mutation/resolver/modal structure is set up so
-  `updateBooking` / `deleteBooking` would slot in cleanly.
+- Built §1 end-to-end first plus just enough of §2 (the booking list) to prove the create
+  flow, then layered §3 (Edit) and §4 (Cancel) onto the same shared component.
+- The create → edit → cancel mutations all share one resolver/changeset-error path and one
+  `<EventBookings>` component, so each new operation slotted in cleanly across both surfaces.
 
 ## Trade-offs / what I'd do differently with more time
 - **Optimistic update vs. refetch:** the new booking is appended to local tracked state. The

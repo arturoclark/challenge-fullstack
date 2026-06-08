@@ -1,0 +1,9 @@
+mutation CancelBooking($id: ID!) {
+  cancelBooking(id: $id) {
+    id
+    firstName
+    lastName
+    status
+    cancelledAt
+  }
+}

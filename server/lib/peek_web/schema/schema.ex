@@ -48,6 +48,13 @@ defmodule PeekWeb.Schema.Schema do
 
       resolve(&BookingResolver.update_booking/3)
     end
+
+    @desc "Cancel a booking (soft-delete)"
+    field :cancel_booking, :booking do
+      arg(:id, non_null(:id))
+
+      resolve(&BookingResolver.cancel_booking/3)
+    end
   end
 
   #
@@ -71,5 +78,7 @@ defmodule PeekWeb.Schema.Schema do
     field :first_name, non_null(:string)
     field :last_name, non_null(:string)
     field :notes, :string
+    field :status, non_null(:string)
+    field :cancelled_at, :datetime
   end
 end

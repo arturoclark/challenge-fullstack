@@ -119,6 +119,37 @@ defmodule Peek.BookingsTest do
     assert updated.notes == "Updated notes"
   end
 
+  test "cancelling a booking soft-deletes it (status + timestamp) and hides it", context do
+    %{event: event} = context
+    {:ok, booking} = Bookings.create_booking(event.id, %{first_name: "John", last_name: "Smith"})
+
+    result = Bookings.cancel_booking(booking.id)
+
+    assert {:ok, cancelled} = result
+    assert cancelled.id == booking.id
+    assert cancelled.status == "cancelled"
+    assert cancelled.cancelled_at != nil
+    # The row is retained in the DB but no longer appears in the active list.
+    assert {:ok, []} = Bookings.get_bookings(event.id)
+    assert Bookings.get_booking(booking.id) != nil
+  end
+
+  test "can't cancel a booking that doesn't exist" do
+    result = Bookings.cancel_booking(1042)
+
+    assert {:error, _} = result
+  end
+
+  test "the same name can be re-booked after the original is cancelled", context do
+    %{event: event} = context
+    {:ok, booking} = Bookings.create_booking(event.id, %{first_name: "John", last_name: "Smith"})
+    Bookings.cancel_booking(booking.id)
+
+    result = Bookings.create_booking(event.id, %{first_name: "John", last_name: "Smith"})
+
+    assert {:ok, _booking} = result
+  end
+
   test "the same name can be used on different events", context do
     %{event: event} = context
 

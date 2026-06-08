@@ -10,6 +10,8 @@ defmodule Peek.Bookings.Booking do
     field :last_name, :string
     field :notes, :string
     field :event_id, :id
+    field :status, :string, default: "active"
+    field :cancelled_at, :utc_datetime
 
     timestamps()
   end
@@ -23,6 +25,17 @@ defmodule Peek.Bookings.Booking do
     |> unique_constraint([:first_name, :last_name],
       name: :bookings_event_id_name_index,
       message: "A booking with this name already exists for this event."
+    )
+  end
+
+  @doc """
+  Marks a booking as cancelled, stamping when it happened. Cancelled bookings are
+  retained for history but no longer count as active for the duplicate-name rule.
+  """
+  def cancel_changeset(booking) do
+    change(booking,
+      status: "cancelled",
+      cancelled_at: DateTime.utc_now() |> DateTime.truncate(:second)
     )
   end
 end
