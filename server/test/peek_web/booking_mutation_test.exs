@@ -26,6 +26,18 @@ defmodule PeekWeb.BookingMutationTest do
   }
   """
 
+  @revert_mutation """
+  mutation UpdateBooking($id: ID!, $firstName: String!, $lastName: String!, $notes: String, $revertCancellation: Boolean) {
+    updateBooking(id: $id, firstName: $firstName, lastName: $lastName, notes: $notes, revertCancellation: $revertCancellation) {
+      id
+      firstName
+      lastName
+      status
+      cancelledAt
+    }
+  }
+  """
+
   @cancel_mutation """
   mutation CancelBooking($id: ID!) {
     cancelBooking(id: $id) {
@@ -149,6 +161,59 @@ defmodule PeekWeb.BookingMutationTest do
 
     assert %{"errors" => [%{"message" => message}]} = json_response(conn, 200)
     assert message =~ "already exists"
+  end
+
+  test "updating a cancelled booking returns the BOOKING_CANCELLED signal",
+       %{conn: conn, event: event} do
+    {:ok, booking} =
+      Bookings.create_booking(event.id, %{first_name: "John", last_name: "Smith"})
+
+    {:ok, cancelled} = Bookings.cancel_booking(booking.id)
+
+    vars = %{
+      "id" => to_string(booking.id),
+      "firstName" => "Jonathan",
+      "lastName" => "Smith"
+    }
+
+    conn = post(conn, "/api", query: @update_mutation, variables: vars)
+
+    assert %{"errors" => [error]} = json_response(conn, 200)
+    assert error["code"] == "BOOKING_CANCELLED"
+    assert error["cancelled_at"] == DateTime.to_iso8601(cancelled.cancelled_at)
+    assert error["message"] =~ "cancelled"
+  end
+
+  test "revertCancellation restores a cancelled booking and applies the edit",
+       %{conn: conn, event: event} do
+    {:ok, booking} =
+      Bookings.create_booking(event.id, %{first_name: "John", last_name: "Smith"})
+
+    Bookings.cancel_booking(booking.id)
+
+    vars = %{
+      "id" => to_string(booking.id),
+      "firstName" => "Jonathan",
+      "lastName" => "Smith",
+      "revertCancellation" => true
+    }
+
+    conn = post(conn, "/api", query: @revert_mutation, variables: vars)
+
+    assert %{
+             "data" => %{
+               "updateBooking" => %{
+                 "firstName" => "Jonathan",
+                 "status" => "active",
+                 "cancelledAt" => nil
+               }
+             }
+           } = json_response(conn, 200)
+
+    conn = post(conn, "/api", query: @events_with_bookings)
+
+    assert %{"data" => %{"events" => [%{"bookings" => [%{"firstName" => "Jonathan"}]}]}} =
+             json_response(conn, 200)
   end
 
   test "cancels a booking and it no longer appears in the event's list",

@@ -150,6 +150,61 @@ defmodule Peek.BookingsTest do
     assert {:ok, _booking} = result
   end
 
+  test "updating a cancelled booking is refused with its cancellation time", context do
+    %{event: event} = context
+    {:ok, booking} = Bookings.create_booking(event.id, %{first_name: "John", last_name: "Smith"})
+    {:ok, cancelled} = Bookings.cancel_booking(booking.id)
+
+    result =
+      Bookings.update_booking(booking.id, %{first_name: "Jonathan", last_name: "Smith"})
+
+    assert {:error, {:booking_cancelled, cancelled_at}} = result
+    assert cancelled_at == cancelled.cancelled_at
+    # Nothing was persisted — the booking stays cancelled and unchanged.
+    reloaded = Bookings.get_booking(booking.id)
+    assert reloaded.status == "cancelled"
+    assert reloaded.first_name == "John"
+  end
+
+  test "reverting reactivates a cancelled booking and applies the edit", context do
+    %{event: event} = context
+    {:ok, booking} = Bookings.create_booking(event.id, %{first_name: "John", last_name: "Smith"})
+    Bookings.cancel_booking(booking.id)
+
+    result =
+      Bookings.update_booking(
+        booking.id,
+        %{first_name: "Jonathan", last_name: "Smith", notes: "Back on"},
+        revert_cancellation: true
+      )
+
+    assert {:ok, restored} = result
+    assert restored.status == "active"
+    assert restored.cancelled_at == nil
+    assert restored.first_name == "Jonathan"
+    assert restored.notes == "Back on"
+    # It shows up in the active list again.
+    assert {:ok, [active]} = Bookings.get_bookings(event.id)
+    assert active.id == booking.id
+  end
+
+  test "reverting is blocked if the name now clashes with an active booking", context do
+    %{event: event} = context
+    {:ok, booking} = Bookings.create_booking(event.id, %{first_name: "John", last_name: "Smith"})
+    Bookings.cancel_booking(booking.id)
+    # Someone re-booked the freed-up name while the original was cancelled.
+    Bookings.create_booking(event.id, %{first_name: "John", last_name: "Smith"})
+
+    result =
+      Bookings.update_booking(
+        booking.id,
+        %{first_name: "John", last_name: "Smith"},
+        revert_cancellation: true
+      )
+
+    assert {:error, %Ecto.Changeset{}} = result
+  end
+
   test "the same name can be used on different events", context do
     %{event: event} = context
 

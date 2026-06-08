@@ -33,10 +33,19 @@ defmodule PeekWeb.Resolvers.BookingResolver do
   """
   def update_booking(_parent, %{id: id} = args, _resolution) do
     attrs = Map.take(args, [:first_name, :last_name, :notes])
+    revert? = Map.get(args, :revert_cancellation, false)
 
-    case Bookings.update_booking(id, attrs) do
+    case Bookings.update_booking(id, attrs, revert_cancellation: revert?) do
       {:ok, booking} ->
         {:ok, booking}
+
+      {:error, {:booking_cancelled, cancelled_at}} ->
+        {:error,
+         %{
+           message: "This booking was cancelled and is no longer active.",
+           code: "BOOKING_CANCELLED",
+           cancelled_at: cancelled_at && DateTime.to_iso8601(cancelled_at)
+         }}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:error, changeset_error_message(changeset)}

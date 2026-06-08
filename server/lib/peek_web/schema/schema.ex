@@ -45,6 +45,8 @@ defmodule PeekWeb.Schema.Schema do
       arg(:first_name, non_null(:string))
       arg(:last_name, non_null(:string))
       arg(:notes, :string)
+      @desc "Reactivate the booking if it was cancelled, applying changes in the same save"
+      arg(:revert_cancellation, :boolean, default_value: false)
 
       resolve(&BookingResolver.update_booking/3)
     end

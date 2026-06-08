@@ -282,4 +282,54 @@
       </div>
     </div>
   {{/if}}
+
+  {{#if this.pendingRevert}}
+    {{! template-lint-disable no-invalid-interactive }}
+    {{! Same top-anchored placement as the cancel dialog. Shown when an edit save
+        lands on a booking another operator cancelled in the meantime. }}
+    <div
+      class="fixed inset-0 bg-black/50 flex items-start justify-center p-4 z-[60]"
+      {{on "click" this.dismissRevert}}
+      data-test-revert-dialog
+    >
+      <div
+        class="bg-white rounded-xl shadow-2xl w-full max-w-md mt-4"
+        {{on "click" this.stopPropagation}}
+        role="alertdialog"
+        aria-label="Restore cancelled booking confirmation"
+      >
+        <div class="p-6">
+          <h3 class="text-lg font-semibold text-gray-900">
+            This booking was cancelled
+          </h3>
+          <p class="text-gray-600 mt-2 text-sm" data-test-revert-dialog-message>
+            This booking was cancelled on
+            <span class="font-medium text-gray-900">
+              {{this.formattedCancelledAt}}
+            </span>. Saving your changes will restore it and bring it back to this
+            event. Are you sure you want to continue?
+          </p>
+          <div class="flex gap-2 justify-end mt-6">
+            <button
+              type="button"
+              class="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
+              {{on "click" this.dismissRevert}}
+              data-test-revert-dialog-dismiss
+            >
+              Keep Cancelled
+            </button>
+            <button
+              type="button"
+              class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:opacity-50"
+              disabled={{this.isSubmitting}}
+              {{on "click" this.confirmRevert}}
+              data-test-revert-dialog-confirm
+            >
+              {{if this.isSubmitting "Restoring..." "Restore & Save"}}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  {{/if}}
 </div>

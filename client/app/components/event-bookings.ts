@@ -2,7 +2,10 @@ import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import { action } from '@ember/object';
 import { service } from '@ember/service';
-import ApolloService, { type Booking } from '../services/apollo-service';
+import ApolloService, {
+  BookingCancelledError,
+  type Booking,
+} from '../services/apollo-service';
 
 interface EventArg {
   id: string;
@@ -51,6 +54,12 @@ export default class EventBookingsComponent extends Component<EventBookingsSigna
   // The booking awaiting cancel-confirmation (null when the dialog is closed).
   // Drives the in-app confirmation modal instead of a native `window.confirm`.
   @tracked pendingCancel: Booking | null = null;
+
+  // When an edit save targets a booking that another operator cancelled in the
+  // meantime, this holds the cancellation timestamp and drives the
+  // "restore this booking?" confirmation dialog. The in-progress edit stays open
+  // (editingId / edit* fields) so confirming re-saves the same changes.
+  @tracked pendingRevert: { cancelledAt: string | null } | null = null;
 
   // The booking list is always driven by the parent-provided event, so it
   // stays correct when the parent re-fetches after a create.
@@ -108,6 +117,37 @@ export default class EventBookingsComponent extends Component<EventBookingsSigna
   @action
   async submitEdit(evt: { preventDefault: () => void }): Promise<void> {
     evt.preventDefault();
+    await this.saveEdit(false);
+  }
+
+  // Formats the pending booking's cancellation time for the revert dialog.
+  get formattedCancelledAt(): string {
+    const at = this.pendingRevert?.cancelledAt;
+    if (!at) return 'an unknown time';
+    return new Date(at).toLocaleString('en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+  }
+
+  // Dismisses the restore-confirmation dialog, leaving the edit form open.
+  @action
+  dismissRevert(): void {
+    this.pendingRevert = null;
+  }
+
+  // Confirms the restore: re-saves the in-progress edit, reactivating the booking.
+  @action
+  async confirmRevert(): Promise<void> {
+    if (this.isSubmitting) return;
+    this.pendingRevert = null;
+    await this.saveEdit(true);
+  }
+
+  // Persists the in-progress edit. When `revert` is true the backend reactivates
+  // the booking if it was cancelled; when false, a cancelled booking surfaces a
+  // `BookingCancelledError` that opens the restore-confirmation dialog instead.
+  private async saveEdit(revert: boolean): Promise<void> {
     if (this.isSubmitting || this.editingId === null) return;
 
     const firstName = this.editFirstName.trim();
@@ -130,17 +170,26 @@ export default class EventBookingsComponent extends Component<EventBookingsSigna
         firstName,
         lastName,
         notes: this.editNotes.trim() || undefined,
+        revertCancellation: revert,
       });
 
       this.feedback = {
         type: 'success',
-        message: `Booking updated for ${booking.firstName} ${booking.lastName}.`,
+        message: revert
+          ? `Booking restored for ${booking.firstName} ${booking.lastName}.`
+          : `Booking updated for ${booking.firstName} ${booking.lastName}.`,
       };
       this.editingId = null;
       // Let the parent re-fetch so the persisted changes show in the list.
       await this.args.onChanged?.();
     } catch (e: unknown) {
-      this.feedback = { type: 'error', message: this.extractErrorMessage(e) };
+      if (e instanceof BookingCancelledError) {
+        // Another operator cancelled this booking after we opened the edit form.
+        // Ask whether to restore it rather than silently saving into a hidden row.
+        this.pendingRevert = { cancelledAt: e.cancelledAt };
+      } else {
+        this.feedback = { type: 'error', message: this.extractErrorMessage(e) };
+      }
     } finally {
       this.isSubmitting = false;
     }

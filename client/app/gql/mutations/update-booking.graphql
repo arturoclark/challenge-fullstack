@@ -3,16 +3,20 @@ mutation UpdateBooking(
   $firstName: String!
   $lastName: String!
   $notes: String
+  $revertCancellation: Boolean
 ) {
   updateBooking(
     id: $id
     firstName: $firstName
     lastName: $lastName
     notes: $notes
+    revertCancellation: $revertCancellation
   ) {
     id
     firstName
     lastName
     notes
+    status
+    cancelledAt
   }
 }

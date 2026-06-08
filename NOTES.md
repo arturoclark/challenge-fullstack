@@ -185,6 +185,51 @@ on the same event, while two *active* bookings still can't share a name.
 
 ---
 
+## Step 5 — "Restore-on-edit" (concurrent cancel vs. edit)
+
+Handles the race where **operator A is editing a booking that operator B cancels**
+in the meantime. Without this, A's "Save Changes" would silently write into a
+soft-deleted row that never reappears (because `get_bookings` filters to active).
+
+**Flow:** when A clicks **Save Changes**, the `updateBooking` mutation runs. If the
+target row is now `status = "cancelled"`, the backend refuses the write and returns a
+structured GraphQL error (`code: "BOOKING_CANCELLED"`, `cancelled_at`). The client
+catches this and opens a confirmation dialog — same top-anchored styling as the Cancel
+dialog — telling A the booking *was cancelled on {cancelled_at}* and that saving will
+**restore it and bring it back**. Confirming re-sends the same edit with
+`revertCancellation: true`, which reactivates the row (`status → active`,
+`cancelled_at → nil`) **and** applies the edits in one update.
+
+| Behaviour | Implementation |
+|-----------|----------------|
+| Refuse silent write to a cancelled row | `Bookings.update_booking/3` returns `{:error, {:booking_cancelled, cancelled_at}}` when the row is cancelled and `revert_cancellation` is not set. |
+| Surface the cancellation time to the UI | Resolver maps that to an Absinthe error map `%{message, code: "BOOKING_CANCELLED", cancelled_at}`. |
+| Confirm before restoring | `BookingCancelledError` (apollo-service) → `pendingRevert` drives a restore dialog (`data-test-revert-dialog`). |
+| Restore + apply edit atomically | `revertCancellation: true` → changeset sets `status: "active", cancelled_at: nil` alongside the field changes in a single `Repo.update`. |
+| Block restore if the name was re-taken | The active-scoped partial unique index still applies, so restoring into a now-duplicate name returns the usual "already exists" error. |
+
+### Files touched for Step 5
+**Backend**
+- `server/lib/peek/bookings.ex` — `update_booking/3` with `revert_cancellation` opt; cancelled-row guard
+- `server/lib/peek_web/resolvers/booking_resolver.ex` — `revert_cancellation` arg + `BOOKING_CANCELLED` structured error
+- `server/lib/peek_web/schema/schema.ex` — `revert_cancellation` arg on `updateBooking`
+
+**Frontend**
+- `client/app/gql/mutations/update-booking.graphql` — `$revertCancellation` + `status`/`cancelledAt` in selection
+- `client/app/services/apollo-service.ts` — `BookingCancelledError`, error detection, `revertCancellation` passthrough
+- `client/app/components/event-bookings.ts` — `pendingRevert` state, `saveEdit/confirmRevert/dismissRevert`, `formattedCancelledAt`
+- `client/app/components/event-bookings.hbs` — restore-confirmation dialog
+
+**Tests**
+- `server/test/peek/bookings_test.exs` — refuse-update, revert-restores-and-edits, revert-blocked-on-clash
+- `server/test/peek_web/booking_mutation_test.exs` — `BOOKING_CANCELLED` signal (with `cancelled_at`), revert restores via GraphQL
+
+### Verification
+- `mix test` → **27 tests, 0 failures**.
+- `eslint`, `ember-template-lint` clean on changed files.
+
+---
+
 ## Assumptions
 - **"Name" = first + last name**, compared **case-insensitively** ("John Smith" == "john smith").
 - **Duplicate detection lives in the DB** (unique index) rather than a pre-check query, so it's

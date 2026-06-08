@@ -34,10 +34,28 @@ defmodule Peek.Bookings do
 
   def get_booking(id), do: Repo.get(Booking, id)
 
-  def update_booking(id, attrs \\ %{}) do
+  @doc """
+  Updates a booking. If the booking has been cancelled (soft-deleted) since the
+  caller last saw it, the update is refused with `{:error, {:booking_cancelled,
+  cancelled_at}}` so the caller can confirm intent. Passing
+  `revert_cancellation: true` reactivates the booking (clears the cancellation)
+  and applies the changes in the same update.
+  """
+  def update_booking(id, attrs \\ %{}, opts \\ []) do
+    revert? = Keyword.get(opts, :revert_cancellation, false)
+
     case get_booking(id) do
       nil ->
         {:error, "booking not found"}
+
+      %Booking{status: "cancelled"} = booking when revert? ->
+        booking
+        |> Booking.changeset(attrs)
+        |> Ecto.Changeset.change(status: "active", cancelled_at: nil)
+        |> Repo.update()
+
+      %Booking{status: "cancelled"} = booking ->
+        {:error, {:booking_cancelled, booking.cancelled_at}}
 
       booking ->
         booking
